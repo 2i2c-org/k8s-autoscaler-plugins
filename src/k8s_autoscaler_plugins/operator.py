@@ -81,7 +81,7 @@ def k8s_nodes(
 
 
 @kopf.timer("nodepoolallocationtarget", interval=10)  # type: ignore[arg-type]
-async def reconcile_provider(
+async def reconciliation_loop(
     spec: kopf.Spec,
     status: kopf.Status,
     name: str,
@@ -93,10 +93,13 @@ async def reconcile_provider(
     **kwargs: Any,
 ) -> None:
     """
-    Regularly reconcile target minimum node count is equal to cloud provider
-    config.
+    Regularly reconcile:
+
+    1. target minimum node count is equal to cloud provider
+    config
+    2. target minimum node count is less than or equal to
+    current Kubernetes node count.
     """
-    plugin_scheduler = memo.plugin_scheduler
     if (
         status.get("nodepool_allocation", {}).get("status", "")
         == NodepoolState.ERROR.name
@@ -104,11 +107,12 @@ async def reconcile_provider(
         raise kopf.PermanentError(
             f"Nodepool allocation target [{name}] in {NodepoolState.ERROR.name} status"
         )
+    plugin_scheduler = memo.plugin_scheduler
     label_selector = spec.get("nodepoolSelector", {})
     node_list = await Node.list_node(label_selector=label_selector, index=k8s_nodes)
     current_nodepool_list = await Nodepool.list_nodepool(
         node_list, label_selector, status
-    )
+    )  # list of current nodepool states before invoking plugins
     target_nodepool_list = []
     # Invoke plugin handlers to schedule nodepool target minimum node count
     for nodepool in current_nodepool_list:
@@ -123,8 +127,10 @@ async def reconcile_provider(
                 "Target minimum node count could not be determined from plugins."
             )
         else:
-            target_nodepool_list.append(nodepool)
-    # Reconcile cloud provider with scheduled target min node count
+            target_nodepool_list.append(
+                nodepool
+            )  # list of target nodepool states after invoking plugins
+    logger.info("1. Reconcile cloud provider with scheduled target min node count")
     for nodepool in target_nodepool_list:
         if nodepool.min_node_count == nodepool.target_min_node_count:
             logger.info(
@@ -135,7 +141,7 @@ async def reconcile_provider(
             patch.status["nodepool_allocation"] = npat_status
         else:
             if retry < RETRY_LIMIT:
-                logger.error(f"Attempt {retry}: reconcile_provider handler")
+                logger.error(f"Attempt {retry}: reconciliation_loop handler")
                 await nodepool.set_min_node_count(nodepool.target_min_node_count)
                 state = NodepoolState.UPDATING.name
                 npat_status = Nodepool.get_status_list(target_nodepool_list, state)
@@ -151,34 +157,10 @@ async def reconcile_provider(
                 raise kopf.PermanentError(
                     f"[{nodepool.name}] Reconciliation of target_min_node_count ({nodepool.target_min_node_count}) == cloud provider minimum node count ({nodepool.min_node_count}) timed out after {RETRY_LIMIT} tries."
                 )
-
-
-@kopf.timer("nodepoolallocationtarget", interval=10, initial_delay=10, idle=10)  # type: ignore[arg-type]
-async def reconcile_kubernetes(
-    spec: kopf.Spec,
-    status: kopf.Status,
-    name: str,
-    k8s_nodes: kopf.Index,
-    patch: kopf.Patch,
-    logger: kopf.Logger,
-    retry: int,
-    **kwargs: Any,
-) -> None:
-    """
-    Regularly reconcile target minimum node count is less than or equal to
-    current Kubernetes node count.
-    """
-    if (
-        status.get("nodepool_allocation", {}).get("status", "")
-        == NodepoolState.ERROR.name
-    ):
-        raise kopf.PermanentError(
-            f"Nodepool allocation target [{name}] in {NodepoolState.ERROR.name} status"
-        )
-    label_selector = spec.get("nodepoolSelector", {})
-    node_list = await Node.list_node(label_selector=label_selector, index=k8s_nodes)
-    nodepool_list = await Nodepool.list_nodepool(node_list, label_selector, status)
-    for nodepool in nodepool_list:
+    logger.info(
+        "2. Reconcile target minimum node count is less than or equal to current Kubernetes node count."
+    )
+    for nodepool in target_nodepool_list:
         if not hasattr(nodepool, "target_min_node_count"):
             raise kopf.PermanentError(
                 "Target minimum node count could not be determined from plugins."
@@ -188,13 +170,13 @@ async def reconcile_kubernetes(
                 f"[{nodepool.name}] Target minimum node count ({nodepool.target_min_node_count}) <= Kubernetes nodes online ({nodepool.current_node_count}) reached"
             )
             npat_status = Nodepool.get_status_list(
-                nodepool_list, NodepoolState.READY.name
+                target_nodepool_list, NodepoolState.READY.name
             )
             patch.status["nodepool_allocation"] = npat_status
         else:
             if retry < RETRY_LIMIT:
                 npat_status = Nodepool.get_status_list(
-                    nodepool_list, NodepoolState.UPDATING.name
+                    target_nodepool_list, NodepoolState.UPDATING.name
                 )
                 patch.status["nodepool_allocation"] = npat_status
                 logger.info(f"Attempt {retry}: reconcile_kubernetes handler")
@@ -204,7 +186,7 @@ async def reconcile_kubernetes(
                 )
             else:
                 npat_status = Nodepool.get_status_list(
-                    nodepool_list, NodepoolState.ERROR.name
+                    target_nodepool_list, NodepoolState.ERROR.name
                 )
                 patch.status["nodepool_allocation"] = npat_status
                 raise kopf.PermanentError(
