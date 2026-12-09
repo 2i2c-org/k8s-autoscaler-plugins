@@ -61,9 +61,11 @@ class ProviderInfo:
     """Describe a cloud provider that a plugin registers.
 
     The factory must import cloud SDKs lazily. A plugin module must import without
-    its optional SDKs, because all plugins are loaded at startup.
+    its optional SDKs, because all plugins are loaded at startup. The operator calls
+    validate at startup if it is set. It raises ValueError for bad configuration.
     """
 
     name: str
     nodepool_label: str
     factory: Callable[[kopf.Logger | None], CloudProvider]
+    validate: Callable[[], None] | None = None

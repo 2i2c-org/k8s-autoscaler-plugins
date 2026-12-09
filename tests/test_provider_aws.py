@@ -56,6 +56,14 @@ class TestAWSProvider:
         with pytest.raises(ValueError, match="AWS_EKS_CLUSTER"):
             AWSProvider()
 
+    def test_missing_region(self, monkeypatch):
+        monkeypatch.setenv("AWS_EKS_CLUSTER", CLUSTER)
+        monkeypatch.setenv("AWS_CONFIG_FILE", "/nonexistent")
+        for var in ("AWS_REGION", "AWS_DEFAULT_REGION", "AWS_PROFILE"):
+            monkeypatch.delenv(var, raising=False)
+        with pytest.raises(ValueError, match="No AWS region"):
+            AWSProvider()
+
     def test_node_label(self, mocker):
         mocker.patch("k8s_autoscaler_plugins.base.PROVIDER_NAME", "AWS")
         node = Node.from_dict(

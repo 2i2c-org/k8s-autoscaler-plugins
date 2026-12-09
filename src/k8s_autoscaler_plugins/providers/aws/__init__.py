@@ -10,6 +10,12 @@ def create(logger: kopf.Logger | None = None) -> CloudProvider:
     return AWSProvider(logger=logger)
 
 
+def validate() -> None:
+    from k8s_autoscaler_plugins.providers.aws.provider import check_config
+
+    check_config()
+
+
 class AWSPlugin:
 
     @hookimpl
@@ -19,5 +25,6 @@ class AWSPlugin:
                 name="AWS",
                 nodepool_label="eks.amazonaws.com/nodegroup",
                 factory=create,
+                validate=validate,
             )
         ]
