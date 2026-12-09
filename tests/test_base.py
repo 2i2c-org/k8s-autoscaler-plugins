@@ -37,18 +37,22 @@ class TestNodepool:
     zone = "us-central1-b"
     current_node_count = 1
 
-    async def test_list_nodepool(self, fixture_node_index):
+    async def test_list_nodepool(self, fixture_node_index, provider):
         node_list = await Node.list_node(index=fixture_node_index)
-        nodepool_list = await Nodepool.list_nodepool(node_list=node_list)
+        nodepool_list = await Nodepool.list_nodepool(
+            provider=provider, node_list=node_list
+        )
         assert len(nodepool_list) == 2
         nodepool = nodepool_list[0]
         assert nodepool.current_node_count == self.current_node_count
 
-    async def test_list_nodepool_label_selector(self, fixture_node_index):
+    async def test_list_nodepool_label_selector(self, fixture_node_index, provider):
         node_list = await Node.list_node(
             index=fixture_node_index, label_selector=self.label_selector
         )
-        nodepool_list = await Nodepool.list_nodepool(node_list=node_list)
+        nodepool_list = await Nodepool.list_nodepool(
+            provider=provider, node_list=node_list
+        )
         assert len(nodepool_list) == 1
         nodepool = nodepool_list[0]
         assert nodepool.name == self.name
