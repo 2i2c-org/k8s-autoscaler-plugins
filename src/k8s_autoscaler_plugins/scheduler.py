@@ -4,8 +4,8 @@ from importlib.metadata import entry_points
 import kopf
 import pluggy
 
+from k8s_autoscaler_plugins import PROJECT_NAME
 from k8s_autoscaler_plugins.base import Nodepool
-from k8s_autoscaler_plugins.const import PROJECT_NAME
 from k8s_autoscaler_plugins.hooks import PluginHookSpec
 
 

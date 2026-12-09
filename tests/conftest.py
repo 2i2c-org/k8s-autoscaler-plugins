@@ -44,7 +44,7 @@ def kind_cluster():
 
 
 @pytest.fixture(scope="session")
-def provider():
+def fixture_provider():
     """Use no-op cloud provider for testing.
 
     Note: kopfRunner instantiates a provider within the handler routine, but we provide
@@ -56,12 +56,27 @@ def provider():
 
 
 @pytest.fixture(scope="session")
-def fixture_node_index():
+def fixture_node_index_1():
     """Fixture of in-memory Kubernetes nodes indexed by kopf.
+
+    `test-pool-1` has 1 node online.
 
     TODO: generalise for other cloud providers
     """
-    with open(f"{TEST_DIR}/fixtures/node_index.json") as f:
+    with open(f"{TEST_DIR}/fixtures/node_index_1.json") as f:
+        data = json.load(f)
+    yield data
+
+
+@pytest.fixture(scope="session")
+def fixture_node_index_2():
+    """Fixture of in-memory Kubernetes nodes indexed by kopf.
+
+    `test-pool-1` has 2 nodes online.
+
+    TODO: generalise for other cloud providers
+    """
+    with open(f"{TEST_DIR}/fixtures/node_index_2.json") as f:
         data = json.load(f)
     yield data
 

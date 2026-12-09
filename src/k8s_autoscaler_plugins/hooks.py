@@ -3,8 +3,8 @@
 import kopf
 import pluggy
 
+from k8s_autoscaler_plugins import PROJECT_NAME
 from k8s_autoscaler_plugins.base import Nodepool
-from k8s_autoscaler_plugins.const import PROJECT_NAME
 
 hookspec = pluggy.HookspecMarker(PROJECT_NAME)
 hookimpl = pluggy.HookimplMarker(PROJECT_NAME)

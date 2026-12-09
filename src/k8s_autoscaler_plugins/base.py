@@ -1,13 +1,20 @@
 from __future__ import annotations  # see https://peps.python.org/pep-0649/
 
+import os
 from enum import Enum
 
 import kopf
 from kubernetes.aio import client, config
 from kubernetes.aio.client.api_client import ApiClient
 
-from k8s_autoscaler_plugins.const import NODEPOOL_LABELS, PROVIDER_NAME
-from k8s_autoscaler_plugins.providers import create_provider
+from k8s_autoscaler_plugins.providers.base import CloudProvider
+
+NODEPOOL_LABELS = {
+    "GCP": "cloud.google.com/gke-nodepool",
+    "TEST": "cloud.google.com/gke-nodepool",
+}
+PROVIDER_NAME = os.environ.get("K8S_AUTOSCALER_PLUGINS_CLOUD_PROVIDER", "")
+ERROR_DELAY = int(os.environ.get("K8S_AUTOSCALER_PLUGINS_ERROR_DELAY", 20))
 
 
 class Node:
@@ -122,11 +129,19 @@ class NodepoolState(Enum):
 class Nodepool:
     """Abstract the concept of a nodepool independently of cloud-specific vendors."""
 
-    def __init__(self, name: str, zone: str, region: str, label_selector: str):
+    def __init__(
+        self,
+        name: str,
+        zone: str,
+        region: str,
+        label_selector: str,
+        provider: CloudProvider,
+    ):
         self.name = name
         self.zone = zone
         self.region = region
         self.label_selector = label_selector
+        self.provider = provider
         self.min_node_count = 0
         self.max_node_count = 0
         self.target_min_node_count = 0
@@ -142,23 +157,27 @@ class Nodepool:
     @classmethod
     async def list_nodepool(
         cls,
-        node_list: list[Node],
+        provider: CloudProvider,
+        logger: kopf.Logger,
+        node_list: list[Node] | None = None,
         label_selector: str = "",
         status: kopf.Status | None = None,
     ) -> list[Nodepool]:
-        """List nodepools from a node list and update target minimum node count from
+        """List nodepools from in-memory node list if it exists, or from cloud provider if not, and update target minimum node count from
         npat status.
         """
         # Get nodepool list from in-memory index if it exists, otherwise from the cloud provider
         if node_list:
-            nodepool_list = [Nodepool.from_node(node) for node in node_list]
+            nodepool_list = [Nodepool.from_node(node, provider) for node in node_list]
         else:
-            async with create_provider(PROVIDER_NAME) as provider:
-                nodepool_list_provider = await provider.list_nodepool(label_selector)
-                nodepool_list = [
-                    Nodepool.from_provider(nodepool)
-                    for nodepool in nodepool_list_provider
-                ]
+            nodepool_list_provider = await provider.list_nodepool(label_selector)
+            nodepool_list = [
+                Nodepool.from_provider(nodepool, provider)
+                for nodepool in nodepool_list_provider
+            ]
+        if not nodepool_list:
+            logger.warning("No nodepools are listed by the cloud provider.")
+            return []
         # Get zipped dict of nodepool target minimum node counts of each nodepool from npat status
         if status:
             npat_status = status.get(
@@ -177,36 +196,39 @@ class Nodepool:
                 unique_nodepool_names.add(nodepool.name)
                 unique_nodepool_list.append(nodepool)
         # Get nodepool config from cloud provider
-        async with create_provider(PROVIDER_NAME) as provider:
-            for nodepool in unique_nodepool_list:
-                data = await provider.get_nodepool(
-                    name=nodepool.name, zone=nodepool.zone, region=nodepool.region
-                )
-                nodepool.min_node_count = int(data["min_node_count"])
-                nodepool.max_node_count = int(data["max_node_count"])
-                nodepool.current_node_count = nodepool.get_current_node_count(node_list)
-                if nodepool_status_dict:
-                    nodepool.target_min_node_count = nodepool_status_dict[nodepool.name]
-                nodepool.status = nodepool.status_to_dict(nodepool)
+        for nodepool in unique_nodepool_list:
+            data = await provider.get_nodepool(
+                name=nodepool.name, zone=nodepool.zone, region=nodepool.region
+            )
+            nodepool.min_node_count = int(data["min_node_count"])
+            nodepool.max_node_count = int(data["max_node_count"])
+            nodepool.current_node_count = (
+                nodepool.get_current_node_count(node_list) if node_list else 0
+            )
+            if nodepool_status_dict:
+                nodepool.target_min_node_count = nodepool_status_dict[nodepool.name]
+            nodepool.status = nodepool.status_to_dict(nodepool)
         return unique_nodepool_list
 
     @classmethod
-    def from_node(cls, node: Node) -> Nodepool:
+    def from_node(cls, node: Node, provider: CloudProvider) -> Nodepool:
         """Construct Nodepool object from Node object."""
         return cls(
             name=node.nodepool_name,
             zone=node.zone,
             region=node.region,
+            provider=provider,
             label_selector=node.label_selector,
         )
 
     @classmethod
-    def from_provider(cls, nodepool) -> Nodepool:
+    def from_provider(cls, nodepool: dict, provider: CloudProvider) -> Nodepool:
         """Construct Nodepool object from provider.list_nodepool() output."""
         return cls(
             name=nodepool["name"],
             zone=nodepool["zone"],
             region=nodepool["region"],
+            provider=provider,
             label_selector=nodepool["label_selector"],
         )
 
@@ -222,8 +244,7 @@ class Nodepool:
         """Set nodepool minimum node count with cloud provider."""
         if target_min_node_count:
             self.target_min_node_count = target_min_node_count
-        async with create_provider(PROVIDER_NAME) as provider:
-            await provider.set_min_node_count(self)
+        await self.provider.set_min_node_count(self)
 
     def status_to_dict(self, nodepool: Nodepool) -> dict[str, str | int]:
         """Format nodepool status as a dictionary."""

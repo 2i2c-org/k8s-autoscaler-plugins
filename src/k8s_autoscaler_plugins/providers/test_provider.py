@@ -25,6 +25,10 @@ class TestProvider(CloudProvider):
     async def __aexit__(self, exc_type, exc, tb):
         self._exited = True
 
+    async def open(self): ...
+
+    async def close(self): ...
+
     async def get_nodepool(
         self, name: str, zone: str | None = None, region: str | None = None
     ) -> dict:
