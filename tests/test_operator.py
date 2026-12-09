@@ -9,6 +9,7 @@ from k8s_autoscaler_plugins.operator import (
     nodepool_allocation,
     reconcile_kubernetes,
     reconcile_provider,
+    startup_fn,
 )
 
 from .conftest import logger
@@ -17,6 +18,11 @@ from .conftest import logger
 class TestOperator:
 
     npat_name = "test-npat"
+
+    def test_startup_unknown_provider(self, mocker):
+        mocker.patch("k8s_autoscaler_plugins.operator.PROVIDER_NAME", "FOO")
+        with pytest.raises(kopf.PermanentError, match="CLOUD_PROVIDER='FOO'"):
+            startup_fn(memo=kopf.Memo(), logger=logger)
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(

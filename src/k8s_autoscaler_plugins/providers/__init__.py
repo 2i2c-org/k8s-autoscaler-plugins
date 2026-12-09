@@ -1,17 +1,11 @@
 import kopf
 
-from k8s_autoscaler_plugins.providers.base import CloudProvider
+from k8s_autoscaler_plugins.providers.base import CloudProvider, ProviderInfo
+from k8s_autoscaler_plugins.providers.registry import get_provider_info
 from k8s_autoscaler_plugins.providers.test_provider import TestProvider
 
-__all__ = ["CloudProvider", "TestProvider", "create_provider"]
+__all__ = ["CloudProvider", "ProviderInfo", "TestProvider", "create_provider"]
 
 
 def create_provider(name: str, logger: kopf.Logger | None = None) -> CloudProvider:
-    if name == "GCP":
-        from k8s_autoscaler_plugins.providers.gcp import GCPProvider
-
-        return GCPProvider(logger=logger)
-    elif name == "TEST":
-        return TestProvider(logger=logger)
-    else:
-        raise ValueError(f"Provider name '{name}' not recognized.")
+    return get_provider_info(name).factory(logger)

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
+from collections.abc import Callable
+from dataclasses import dataclass
 from types import TracebackType
 from typing import TYPE_CHECKING
 
@@ -50,3 +52,16 @@ class CloudProvider(ABC):
 
     @abstractmethod
     async def set_min_node_count(self, nodepool: Nodepool) -> None: ...
+
+
+@dataclass(frozen=True)
+class ProviderInfo:
+    """Describe a cloud provider that a plugin registers.
+
+    The factory must import cloud SDKs lazily. A plugin module must import without
+    its optional SDKs, because all plugins are loaded at startup.
+    """
+
+    name: str
+    nodepool_label: str
+    factory: Callable[[kopf.Logger | None], CloudProvider]

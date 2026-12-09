@@ -1,12 +1,10 @@
 from datetime import datetime
-from importlib.metadata import entry_points
 
 import kopf
-import pluggy
 
 from k8s_autoscaler_plugins.base import Nodepool
 from k8s_autoscaler_plugins.const import PROJECT_NAME
-from k8s_autoscaler_plugins.hooks import PluginHookSpec
+from k8s_autoscaler_plugins.manager import get_plugin_manager
 
 
 class PluginScheduler:
@@ -15,19 +13,16 @@ class PluginScheduler:
         self.project_name = PROJECT_NAME
         self.last_run: datetime | None = None
         self.log = logger
-        pm = pluggy.PluginManager(self.project_name)
-        pm.add_hookspecs(PluginHookSpec)
-        # Register installed plugins with entrypoints and instantiate them
-        for ep in entry_points(group=PROJECT_NAME):
-            plugin = ep.load()
-            pm.register(plugin(), name=ep.name)
-        self.pm = pm
-        self.plugins = self.pm.get_plugins()
+        self.pm = get_plugin_manager()
+        # Only plugins that implement evaluate_nodepool are scaling plugins
+        self.plugins = {
+            impl.plugin for impl in self.pm.hook.evaluate_nodepool.get_hookimpls()
+        }
         if not self.plugins:
             raise kopf.PermanentError("No k8s autoscaler plugins registered.")
         else:
             self.log.info(
-                f"Registered plugin packages: {[p.__module__ for p in self.plugins]}"
+                f"Registered scaling plugins: {sorted(str(self.pm.get_name(p)) for p in self.plugins)}"
             )
 
     def get_hooks(self, plugins: set, spec: kopf.Spec) -> list:
