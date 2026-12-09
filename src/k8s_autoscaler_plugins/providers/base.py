@@ -25,6 +25,8 @@ class CloudProvider(ABC):
             self.log = logger
         else:
             self.log = logging.getLogger(__name__)
+        self.timeout = timeout
+        self.interval = interval
 
     @abstractmethod
     async def __aenter__(self): ...  # Note that `...` is a Python placeholder object

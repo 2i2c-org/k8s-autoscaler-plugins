@@ -15,7 +15,7 @@ COPY README.md /opt/k8s_autoscaler_plugins
 COPY src/k8s_autoscaler_plugins /opt/k8s_autoscaler_plugins/src/k8s_autoscaler_plugins
 
 WORKDIR /opt/k8s_autoscaler_plugins
-RUN python3 -m pip install ".[gcp]"
+RUN python3 -m pip install ".[aws,gcp]"
 # for debugging
 RUN python3 -m pip install kubernetes
 
