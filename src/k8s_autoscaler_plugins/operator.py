@@ -46,7 +46,7 @@ async def nodepool_allocation(
     label_selector = spec.get("nodepoolSelector", {})
     node_list = await Node.list_node(label_selector=label_selector, index=k8s_nodes)
     nodepool_list = await Nodepool.list_nodepool(
-        memo.provider, logger, node_list, label_selector, logger
+        memo.provider, logger, node_list, label_selector
     )
     npat_status = Nodepool.get_status_list(nodepool_list, NodepoolState.UPDATING.name)
     return npat_status

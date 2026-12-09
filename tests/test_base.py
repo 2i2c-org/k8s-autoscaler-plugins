@@ -4,10 +4,11 @@ import pytest
 
 from k8s_autoscaler_plugins.base import KubernetesClient, Node, Nodepool
 
+from .conftest import logger
 from .utils import generate_test_npat_file
 
 # TODO:
-# - request different fixture_node_index fixtures for different cloud providers in future
+# - request different fixture_node_index fixtures for different cloud fixture_providers in future
 
 
 @pytest.mark.asyncio
@@ -16,13 +17,13 @@ class TestNode:
     label_selector = "topology.kubernetes.io/zone=us-central1-b"
     zone = "us-central1-b"
 
-    async def test_list_node(self, fixture_node_index):
-        node_list = await Node.list_node(index=fixture_node_index)
+    async def test_list_node(self, fixture_node_index_1):
+        node_list = await Node.list_node(index=fixture_node_index_1)
         assert len(node_list) == 2
 
-    async def test_list_node_label_selector(self, fixture_node_index):
+    async def test_list_node_label_selector(self, fixture_node_index_1):
         node_list = await Node.list_node(
-            index=fixture_node_index, label_selector=self.label_selector
+            index=fixture_node_index_1, label_selector=self.label_selector
         )
         assert len(node_list) == 1
         node = node_list[0]
@@ -37,21 +38,23 @@ class TestNodepool:
     zone = "us-central1-b"
     current_node_count = 1
 
-    async def test_list_nodepool(self, fixture_node_index, provider):
-        node_list = await Node.list_node(index=fixture_node_index)
+    async def test_list_nodepool(self, fixture_node_index_1, fixture_provider):
+        node_list = await Node.list_node(index=fixture_node_index_1)
         nodepool_list = await Nodepool.list_nodepool(
-            provider=provider, node_list=node_list
+            provider=fixture_provider, logger=logger, node_list=node_list
         )
         assert len(nodepool_list) == 2
         nodepool = nodepool_list[0]
         assert nodepool.current_node_count == self.current_node_count
 
-    async def test_list_nodepool_label_selector(self, fixture_node_index, provider):
+    async def test_list_nodepool_label_selector(
+        self, fixture_node_index_1, fixture_provider
+    ):
         node_list = await Node.list_node(
-            index=fixture_node_index, label_selector=self.label_selector
+            index=fixture_node_index_1, label_selector=self.label_selector
         )
         nodepool_list = await Nodepool.list_nodepool(
-            provider=provider, node_list=node_list
+            provider=fixture_provider, logger=logger, node_list=node_list
         )
         assert len(nodepool_list) == 1
         nodepool = nodepool_list[0]

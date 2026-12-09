@@ -22,20 +22,26 @@ class TestOperator:
     @pytest.mark.parametrize(
         "test_input, test_output",
         [
-            ([0, "topology.kubernetes.io/zone=us-central1-b"], "test-pool-1"),
-            ([1, "topology.kubernetes.io/zone=us-central1-c"], "test-pool-2"),
+            ([0, "cloud.google.com/gke-nodepool=test-pool-1"], "test-pool-1"),
+            ([1, "cloud.google.com/gke-nodepool=test-pool-2"], "test-pool-2"),
         ],
     )
     async def test_nodepool_allocation(
-        self, fixture_memo, fixture_node_index, test_input, test_output
+        self,
+        fixture_memo,
+        fixture_provider,
+        fixture_node_index_1,
+        test_input,
+        test_output,
     ):
         """Test parametrized input returns parametrized output."""
         spec = {
             "nodepoolSelector": test_input[1],
             "plugins": {"always_on": {"minimum": test_input[0]}},
         }  # TODO: spec.plugins subject to change
+        fixture_memo.provider = fixture_provider
         status = await nodepool_allocation(
-            spec=spec, memo=fixture_memo, k8s_nodes=fixture_node_index, logger=logger
+            spec=spec, memo=fixture_memo, logger=logger, k8s_nodes=fixture_node_index_1
         )
         assert status["name"][0] == test_output
 
@@ -46,7 +52,7 @@ class TestOperator:
             (
                 {
                     "min_node_count": 0,
-                    "nodepoolSelector": "topology.kubernetes.io/zone=us-central1-b",
+                    "nodepoolSelector": "cloud.google.com/gke-nodepool=test-pool-1",
                     "name": "test-pool-1",
                 },
                 {"status": NodepoolState.READY.name, "raises": False},
@@ -54,7 +60,7 @@ class TestOperator:
             (
                 {
                     "min_node_count": 1,
-                    "nodepoolSelector": "topology.kubernetes.io/zone=us-central1-c",
+                    "nodepoolSelector": "cloud.google.com/gke-nodepool=test-pool-2",
                     "name": "test-pool-2",
                 },
                 {
@@ -66,7 +72,7 @@ class TestOperator:
             (
                 {
                     "min_node_count": 1,
-                    "nodepoolSelector": "topology.kubernetes.io/zone=us-central1-c",
+                    "nodepoolSelector": "cloud.google.com/gke-nodepool=test-pool-2",
                     "name": "test-pool-2",
                 },
                 {"status": NodepoolState.ERROR.name, "raises": True, "timeout": True},
@@ -76,7 +82,7 @@ class TestOperator:
     async def test_delete_nodepool_allocation(
         self,
         fixture_memo,
-        fixture_node_index,
+        fixture_node_index_1,
         test_input,
         test_output,
         fixture_provider,
@@ -110,14 +116,14 @@ class TestOperator:
                 status = await delete_nodepool_allocation(
                     spec=spec,
                     memo=fixture_memo,
-                    k8s_nodes=fixture_node_index,
+                    k8s_nodes=fixture_node_index_1,
                     logger=logger,
                 )
         else:
             status = await delete_nodepool_allocation(
                 spec=spec,
                 memo=fixture_memo,
-                k8s_nodes=fixture_node_index,
+                k8s_nodes=fixture_node_index_1,
                 logger=logger,
             )
             assert status.get("target_min_node_count", "") == [target_min_node_count]
