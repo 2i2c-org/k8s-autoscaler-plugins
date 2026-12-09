@@ -138,7 +138,7 @@ class TestOperator:
         [
             (
                 {
-                    "min_node_count": 0,
+                    "min_node_count": 1,
                     "max_node_count": 3,
                     "target_min_node_count": 1,
                     "nodepoolSelector": "cloud.google.com/gke-nodepool=test-pool-1",
@@ -388,6 +388,18 @@ class TestOperator:
                 test_output["current_node_count"]
             ]
         else:
+            # Mock API calls to cloud provider in base.Nodepool.list_nodepool()
+            mock_get_nodepool = mocker.patch(
+                "k8s_autoscaler_plugins.providers.TestProvider.get_nodepool"
+            )
+            # Second loop onwards: side_effect mocks cloud provider min_node_count == target_min_node_count
+            mock_get_nodepool.side_effect = [
+                {
+                    "name": test_input["name"],
+                    "min_node_count": test_input["target_min_node_count"],
+                    "max_node_count": test_input["max_node_count"],
+                },
+            ]
             while retry < RETRY_LIMIT:
                 logger.info(f"{retry=}")
                 await reconciliation_loop(
