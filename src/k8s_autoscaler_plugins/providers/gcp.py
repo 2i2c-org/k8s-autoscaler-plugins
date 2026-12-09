@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 from k8s_autoscaler_plugins.providers.base import CloudProvider
 
-ERROR_DELAY = os.environ.get("K8S_AUTOSCALER_PLUGINS_ERROR_DELAY", 60)
+ERROR_DELAY = int(os.environ.get("K8S_AUTOSCALER_PLUGINS_ERROR_DELAY", 60))
 
 
 class GCPProvider(CloudProvider):
@@ -27,7 +27,6 @@ class GCPProvider(CloudProvider):
         self.credentials_file = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "")
         self.credentials, self.project = google.auth.default()
         self.log.debug(self.credentials.get_cred_info())
-        self.client = None
 
     async def open(self):
         self.client = container_v1.ClusterManagerAsyncClient(
