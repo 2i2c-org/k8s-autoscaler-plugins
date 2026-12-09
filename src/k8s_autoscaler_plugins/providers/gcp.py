@@ -11,8 +11,9 @@ from google.cloud import container_v1
 if TYPE_CHECKING:
     from k8s_autoscaler_plugins.base import Nodepool
 
-from k8s_autoscaler_plugins.const import ERROR_DELAY
 from k8s_autoscaler_plugins.providers.base import CloudProvider
+
+ERROR_DELAY = os.environ.get("K8S_AUTOSCALER_PLUGINS_ERROR_DELAY", 60)
 
 
 class GCPProvider(CloudProvider):
@@ -26,15 +27,24 @@ class GCPProvider(CloudProvider):
         self.credentials_file = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "")
         self.credentials, self.project = google.auth.default()
         self.log.debug(self.credentials.get_cred_info())
+        self.client = None
 
-    async def __aenter__(self):
+    async def open(self):
         self.client = container_v1.ClusterManagerAsyncClient(
             credentials=self.credentials
         )
+
+    async def close(self):
+        if self.client is not None:
+            await self.client.transport.close()
+            self.client = None
+
+    async def __aenter__(self):
+        self.open()
         return self
 
     async def __aexit__(self, exc_type, exc, tb):
-        await self.client.transport.close()
+        await self.close()
 
     def _get_prefix_project(self) -> str:
         return f"projects/{self.project_name}"
@@ -76,11 +86,8 @@ class GCPProvider(CloudProvider):
         return request_name
 
     def _get_gcp_nodepool_limits(self, gcp_nodepool: container_v1.NodePool) -> dict:
-        """Helper method to determine whether nodepool autoscaler limits are total.
-
-        (returns True) or zonal (returns False), and returns values.
-
-        Total and zonal limits are mutually exclusive.
+        """
+        Helper method to determine whether nodepool autoscaler limits are total (returns True) or zonal (returns False), and returns values. Total and zonal limits are mutually exclusive.
         """
         if (
             gcp_nodepool.autoscaling.min_node_count == 0
@@ -191,7 +198,7 @@ class GCPProvider(CloudProvider):
                 return response
 
     async def set_min_node_count(self, nodepool: Nodepool) -> None:
-        """Set the autoscaling minimum node count of a GCP nodepool."""
+        """Set the autoscaling minimum node count of a GCP nodepool. This blocks until the GCP operation is complete."""
         target_min_node_count = nodepool.target_min_node_count
         gcp_nodepool = await self._get_gcp_nodepool(
             name=nodepool.name, zone=nodepool.zone, region=nodepool.region
@@ -228,6 +235,7 @@ class GCPProvider(CloudProvider):
                     zone=nodepool.zone,
                     region=nodepool.region,
                 )
+            # TODO: raise exception based on timeout
             self.log.debug(
                 f"Minimum node count {target_min_node_count} request sent to cloud provider."
             )
