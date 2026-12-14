@@ -73,6 +73,7 @@ gcp = [
     "google-cloud-container>=2.65",
 ]
 dev = [
+    "botocore[crt]",
     "chartpress",
     "hatch",
     "ipython",

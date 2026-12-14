@@ -92,7 +92,8 @@ The cluster has no NAT gateway and no node that is always on. The cluster costs 
 - An AWS account. Set a budget alert (for example $10) in AWS Budgets before the first test.
 - AWS credentials with permission to create EKS clusters, VPCs, IAM roles and CloudFormation stacks. Example: an administrator role in a sandbox account.
 - `eksctl`, `aws` and `kubectl`. On macOS: `brew install eksctl awscli kubectl`.
-- The development environment of this repository: `hatch env create dev`. This environment includes the `aws` extra.
+- The development environment of this repository: `hatch env create dev`. This environment includes the `aws` extra and `botocore[crt]`. boto3 needs `botocore[crt]` to use credentials from `aws login`.
+- If you use `aws login` or another AWS profile, set `AWS_PROFILE` in each terminal before you start.
 
 ### Procedure
 
