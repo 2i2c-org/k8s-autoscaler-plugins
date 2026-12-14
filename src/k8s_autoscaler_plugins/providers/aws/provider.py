@@ -16,11 +16,16 @@ from k8s_autoscaler_plugins.const import ERROR_DELAY
 from k8s_autoscaler_plugins.providers.base import CloudProvider
 
 
+def get_region() -> str | None:
+    """Return the AWS region. boto3 does not read AWS_REGION, so read it here."""
+    return os.environ.get("AWS_REGION") or boto3.session.Session().region_name
+
+
 def check_config() -> None:
     """Raise ValueError if the AWS configuration is not complete."""
     if not os.environ.get("AWS_EKS_CLUSTER"):
         raise ValueError("AWS_EKS_CLUSTER environment variable is not set.")
-    if not boto3.session.Session().region_name:
+    if not get_region():
         raise ValueError("No AWS region is set. Set AWS_REGION or AWS_DEFAULT_REGION.")
 
 
@@ -37,9 +42,12 @@ class AWSProvider(CloudProvider):
         super().__init__(logger=logger, timeout=timeout, interval=interval)
         check_config()
         self.cluster_name = os.environ["AWS_EKS_CLUSTER"]
+        self.region = get_region()
 
     async def __aenter__(self):
-        self.client = await asyncio.to_thread(boto3.client, "eks")
+        self.client = await asyncio.to_thread(
+            boto3.client, "eks", region_name=self.region
+        )
         return self
 
     async def __aexit__(self, exc_type, exc, tb):

@@ -103,7 +103,13 @@ The cluster has no NAT gateway and no node that is always on. The cluster costs 
    dev/aws/up.sh
    ```
 
-   eksctl adds the cluster to your kubeconfig. The script installs the CRD.
+   The script writes a separate kubeconfig to `~/.kube/k8s-autoscaler-plugins-e2e.yaml` and installs the CRD.
+
+1. In each terminal that you use for the test, use the separate kubeconfig. Then `kubectl` and the operator cannot send commands to a different cluster by accident.
+
+   ```bash
+   export KUBECONFIG=~/.kube/k8s-autoscaler-plugins-e2e.yaml
+   ```
 
 1. Start the operator on your computer:
 

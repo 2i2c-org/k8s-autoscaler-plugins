@@ -14,6 +14,14 @@ availabilityZones: [us-west-2a, us-west-2b]
 vpc:
   nat:
     gateway: Disable
+# The cluster starts with no nodes. Without nodes, metrics-server is unavailable,
+# and kopf stops when an API group is unavailable. Thus, do not install it.
+addonsConfig:
+  disableDefaultAddons: true
+addons:
+- name: vpc-cni
+- name: kube-proxy
+- name: coredns
 managedNodeGroups:
   # Same node group type and layout as the 2i2c notebook node groups
 - name: test-pool

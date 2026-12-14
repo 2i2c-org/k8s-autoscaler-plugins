@@ -64,6 +64,12 @@ class TestAWSProvider:
         with pytest.raises(ValueError, match="No AWS region"):
             AWSProvider()
 
+    def test_aws_region_overrides_default_region(self, monkeypatch):
+        monkeypatch.setenv("AWS_EKS_CLUSTER", CLUSTER)
+        monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+        monkeypatch.setenv("AWS_REGION", REGION)
+        assert AWSProvider().region == REGION
+
     def test_node_label(self, mocker):
         mocker.patch("k8s_autoscaler_plugins.base.PROVIDER_NAME", "AWS")
         node = Node.from_dict(

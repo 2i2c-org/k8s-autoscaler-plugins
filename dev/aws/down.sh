@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 CLUSTER=k8s-autoscaler-plugins-e2e
 REGION=us-west-2
 
-kubectl delete npat --all --wait=false 2>/dev/null || true
 eksctl delete cluster -f cluster.yaml --wait --disable-nodegroup-eviction
+rm -f "$HOME/.kube/$CLUSTER.yaml"
 
 echo "EKS clusters in $REGION:"
 aws eks list-clusters --region "$REGION" --output text
