@@ -1,0 +1,32 @@
+# Small EKS cluster for a manual test of the AWS provider. Creating it costs money.
+# If you change metadata.name or metadata.region, change CLUSTER and REGION in
+# up.sh and down.sh too.
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: k8s-autoscaler-plugins-e2e
+  region: us-west-2
+  # No version: eksctl uses a version in standard support. Versions in extended
+  # support cost $0.60/h instead of $0.10/h.
+  tags:
+    purpose: k8s-autoscaler-plugins-e2e
+availabilityZones: [us-west-2a, us-west-2b]
+vpc:
+  nat:
+    gateway: Disable
+managedNodeGroups:
+  # Same node group type and layout as the 2i2c notebook node groups
+- name: test-pool
+  instanceTypes: [t3.small, t3a.small]
+  spot: true
+  availabilityZones: [us-west-2a]
+  minSize: 0
+  maxSize: 2
+  desiredCapacity: 0
+  volumeSize: 20
+  amiFamily: AmazonLinux2023
+  privateNetworking: false
+  labels:
+    hub.jupyter.org/node-purpose: user
+  tags:
+    purpose: k8s-autoscaler-plugins-e2e
