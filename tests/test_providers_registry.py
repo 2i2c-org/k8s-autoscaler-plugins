@@ -72,4 +72,4 @@ class TestProviderRegistry:
             text=True,
         )
         assert result.returncode == 0, result.stderr
-        assert result.stdout.strip() == "GCP,TEST"
+        assert result.stdout.strip() == "AWS,GCP,TEST"

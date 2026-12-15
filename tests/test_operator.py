@@ -24,6 +24,12 @@ class TestOperator:
         with pytest.raises(kopf.PermanentError, match="CLOUD_PROVIDER='FOO'"):
             startup_fn(memo=kopf.Memo(), logger=logger)
 
+    def test_startup_invalid_provider_config(self, mocker, monkeypatch):
+        mocker.patch("k8s_autoscaler_plugins.operator.PROVIDER_NAME", "AWS")
+        monkeypatch.delenv("AWS_EKS_CLUSTER", raising=False)
+        with pytest.raises(kopf.PermanentError, match="AWS_EKS_CLUSTER"):
+            startup_fn(memo=kopf.Memo(), logger=logger)
+
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "test_input, test_output",

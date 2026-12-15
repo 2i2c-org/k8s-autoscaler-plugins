@@ -1,0 +1,9 @@
+apiVersion: jupyter.org/v1
+kind: NodepoolAllocationTarget
+metadata:
+  name: aws-test-npat
+spec:
+  nodepoolSelector: eks.amazonaws.com/nodegroup=test-pool
+  plugins:
+    always_on:
+      minimum: 1

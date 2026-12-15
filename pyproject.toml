@@ -63,12 +63,17 @@ always_on = "k8s_autoscaler_plugins.plugins.always_on.plugin:AlwaysOnPlugin"
 cron = "k8s_autoscaler_plugins.plugins.cron.plugin:CronPlugin"
 gcp = "k8s_autoscaler_plugins.providers.gcp:GCPPlugin"
 test = "k8s_autoscaler_plugins.providers.test_provider:TestProviderPlugin"
+aws = "k8s_autoscaler_plugins.providers.aws:AWSPlugin"
 
 [project.optional-dependencies]
+aws = [
+    "boto3>=1.40",
+]
 gcp = [
     "google-cloud-container>=2.65",
 ]
 dev = [
+    "botocore[crt]",
     "chartpress",
     "hatch",
     "ipython",
@@ -156,7 +161,7 @@ post-install-commands = [
 description = """
 Environment for local development.
 """
-features = ["dev", "gcp"]
+features = ["dev", "aws", "gcp"]
 path = ".venv"
 
 [tool.hatch.envs.release]
@@ -189,7 +194,9 @@ check = [
 description = """
 Run test suite
 """
+features = ["aws"]
 dependencies = [
+    "moto[eks]",
     "pytest",
     "pytest-asyncio",
     "pytest-cov",
@@ -228,8 +235,9 @@ check = ["pip-audit"]
 
 [tool.hatch.envs.types]
 description = """Check the static types of the codebase."""
-features = ["gcp"]
+features = ["aws", "gcp"]
 dependencies = [
+    "boto3-stubs[eks]",
     "mypy",
     "types-PyYAML"
 ]

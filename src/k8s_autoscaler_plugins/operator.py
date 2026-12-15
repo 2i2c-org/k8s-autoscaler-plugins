@@ -14,7 +14,9 @@ def startup_fn(memo: kopf.Memo, logger: kopf.Logger, **_: Any) -> None:
     try:
         memo.plugin_scheduler = PluginScheduler(logger=logger)
         provider = get_provider_info(PROVIDER_NAME)
-    except (RuntimeError, ValueError, pluggy.PluginValidationError) as e:
+        if provider.validate:
+            provider.validate()
+    except (ImportError, RuntimeError, ValueError, pluggy.PluginValidationError) as e:
         raise kopf.PermanentError(str(e)) from e
     logger.info(f"[providers] Using cloud provider {provider.name}")
 
