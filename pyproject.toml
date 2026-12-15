@@ -61,6 +61,8 @@ dependencies = [
 [project.entry-points.k8s-autoscaler-plugins]
 always_on = "k8s_autoscaler_plugins.plugins.always_on.plugin:AlwaysOnPlugin"
 cron = "k8s_autoscaler_plugins.plugins.cron.plugin:CronPlugin"
+gcp = "k8s_autoscaler_plugins.providers.gcp:GCPPlugin"
+test = "k8s_autoscaler_plugins.providers.test_provider:TestProviderPlugin"
 
 [project.optional-dependencies]
 gcp = [

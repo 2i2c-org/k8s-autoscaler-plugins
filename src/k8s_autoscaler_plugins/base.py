@@ -6,8 +6,9 @@ import kopf
 from kubernetes.aio import client, config
 from kubernetes.aio.client.api_client import ApiClient
 
-from k8s_autoscaler_plugins.const import NODEPOOL_LABELS, PROVIDER_NAME
+from k8s_autoscaler_plugins.const import PROVIDER_NAME
 from k8s_autoscaler_plugins.providers import create_provider
+from k8s_autoscaler_plugins.providers.registry import nodepool_label
 
 
 class Node:
@@ -16,7 +17,6 @@ class Node:
     name_label = "kubernetes.io/hostname"
     region_label = "topology.kubernetes.io/region"
     zone_label = "topology.kubernetes.io/zone"
-    nodepool_label = NODEPOOL_LABELS[PROVIDER_NAME]
 
     def __init__(
         self,
@@ -69,7 +69,7 @@ class Node:
             region=labels[cls.region_label],
             zone=labels[cls.zone_label],
             label_selector=label_selector,
-            nodepool_name=labels[cls.nodepool_label],
+            nodepool_name=labels[nodepool_label(PROVIDER_NAME)],
         )
 
     @classmethod
@@ -97,7 +97,7 @@ class Node:
                     region=node[cls.region_label],
                     zone=node[cls.zone_label],
                     label_selector=label_selector,
-                    nodepool_name=node[cls.nodepool_label],
+                    nodepool_name=node[nodepool_label(PROVIDER_NAME)],
                 )
             else:
                 return None
@@ -107,7 +107,7 @@ class Node:
                 region=node[cls.region_label],
                 zone=node[cls.zone_label],
                 label_selector=label_selector,
-                nodepool_name=node[cls.nodepool_label],
+                nodepool_name=node[nodepool_label(PROVIDER_NAME)],
             )
 
 

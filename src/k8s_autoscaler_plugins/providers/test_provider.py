@@ -7,7 +7,8 @@ import kopf
 if TYPE_CHECKING:
     from k8s_autoscaler_plugins.base import Nodepool
 
-from k8s_autoscaler_plugins.providers.base import CloudProvider
+from k8s_autoscaler_plugins.hooks import hookimpl
+from k8s_autoscaler_plugins.providers.base import CloudProvider, ProviderInfo
 
 
 class TestProvider(CloudProvider):
@@ -40,3 +41,16 @@ class TestProvider(CloudProvider):
         return []
 
     async def set_min_node_count(self, nodepool: Nodepool) -> None: ...
+
+
+class TestProviderPlugin:
+
+    @hookimpl
+    def register_providers(self) -> list[ProviderInfo]:
+        return [
+            ProviderInfo(
+                name="TEST",
+                nodepool_label="cloud.google.com/gke-nodepool",
+                factory=TestProvider,
+            )
+        ]

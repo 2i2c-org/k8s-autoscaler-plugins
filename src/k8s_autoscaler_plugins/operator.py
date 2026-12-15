@@ -1,15 +1,22 @@
 from typing import Any
 
 import kopf
+import pluggy
 
 from k8s_autoscaler_plugins.base import Node, Nodepool, NodepoolState
-from k8s_autoscaler_plugins.const import ERROR_DELAY, RETRY_LIMIT
+from k8s_autoscaler_plugins.const import ERROR_DELAY, PROVIDER_NAME, RETRY_LIMIT
+from k8s_autoscaler_plugins.providers.registry import get_provider_info
 from k8s_autoscaler_plugins.scheduler import PluginScheduler
 
 
 @kopf.on.startup()
 def startup_fn(memo: kopf.Memo, logger: kopf.Logger, **_: Any) -> None:
-    memo.plugin_scheduler = PluginScheduler(logger=logger)
+    try:
+        memo.plugin_scheduler = PluginScheduler(logger=logger)
+        provider = get_provider_info(PROVIDER_NAME)
+    except (RuntimeError, ValueError, pluggy.PluginValidationError) as e:
+        raise kopf.PermanentError(str(e)) from e
+    logger.info(f"[providers] Using cloud provider {provider.name}")
 
 
 # Nodepool allocation target (npat) custom resource
